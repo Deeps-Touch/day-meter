@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="lake">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>日度 · 额度与开销</title>
+<link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css">
+<script src="./model.js" defer></script><script src="./app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap head">
+<a href="#home" class="brand"><img src="./icon.svg" alt="" width="35" height="35">日度</a>
+<nav aria-label="主要导航"><a href="#home">总览</a><a href="#cost">开销明细</a><a href="#car">购车计划</a></nav>
+<div class="tools"><button id="theme" aria-expanded="false"><i data-icon="palette"></i><span>切换样式</span><i data-icon="down"></i></button>
+<button id="data" title="数据与备份" aria-label="数据与备份"><i data-icon="settings"></i></button>
+<div id="themes" hidden></div></div>
+</div></header>
+<main class="wrap">
+<div class="heading"><div><h1 id="title">今日总览</h1><span id="date"></span><button id="demo" class="chip" title="载入个人预算" hidden>示例数据</button></div><button class="primary" id="add"><i data-icon="plus"></i>添加开销</button></div>
+<section class="hero" id="hero">
+<svg class="scene" viewBox="0 0 840 246" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset=".76" stop-color="var(--light)"/></linearGradient>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="var(--reflect)"/><stop offset="1" stop-color="var(--lake)"/></linearGradient>
+<linearGradient id="fog"><stop stop-color="var(--fog)"/><stop offset=".2" stop-color="var(--fog)" stop-opacity=".95"/><stop offset=".65" stop-color="var(--fog)" stop-opacity="0"/></linearGradient>
+<linearGradient id="ridge" x2="0" y2="1"><stop stop-color="var(--far)"/><stop offset="1" stop-color="var(--reflect)"/></linearGradient>
+<radialGradient id="halo"><stop stop-color="#ffedb7" stop-opacity=".85"/><stop offset="1" stop-color="#ffedb7" stop-opacity="0"/></radialGradient>
+<path id="pine" d="M0 0l-3 11 1.7-.4-4 8 3-.8-5 8 4-1-6.5 9.4 8.8-1V39h2v-6l8 1-6-9 4 1-5-8 3 .6-4-8 2 .4Z"/>
+<path id="bird" d="M-8-3Q-2-3 0 1Q3-4 9-4Q4-2 0 4Q-3-1-8-3"/>
+</defs>
+<path fill="url(#sky)" d="M0 0H840V246H0Z"/>
+<circle cx="587" cy="91" r="108" fill="url(#halo)"/><circle cx="587" cy="91" r="39" fill="var(--sun)"/>
+<g fill="var(--cloud)" opacity=".62"><path d="M306 66q25-7 47-5 26-15 60-3 12-6 26 3l49 5Z"/><path d="M627 45q38-5 45-10 26-8 47 3l55 7Z"/><path d="M470 99q30-5 54-4l46 4Z"/></g>
+<path fill="url(#ridge)" d="M0 140L163 82 254 118 333 90 378 105 420 91 439 101 470 92 508 117 525 113 547 123 568 118 595 127 626 111 643 112 709 77 748 90 810 55 840 77V200H0Z"/>
+<path fill="var(--mid)" opacity=".73" d="M0 140L177 74 250 109 291 95 317 104 352 114 368 110 403 125 424 122 454 133 493 140 534 153 590 146 614 136 652 127 670 113 699 107 738 84 790 89 840 59V183H0Z"/>
+<path fill="var(--near)" opacity=".87" d="M0 89L204 82 263 111 301 118 324 130 361 128 398 144 430 149 482 169H0ZM565 172L610 157 642 151 681 136 715 131 748 114 773 110 840 76V176Z"/>
+<path fill="url(#water)" d="M0 169H840V246H0Z"/>
+<g id="glints"></g>
+<path fill="var(--shore)" d="M0 81Q174 90 275 138L345 149 394 162 446 169 485 172 384 176 0 189ZM628 178L697 163 760 136 840 125V188L727 184Z"/>
+<g id="forest" fill="var(--shore)"></g>
+<g transform="translate(549 193)"><path fill="#284e50" d="M-15 0h32l-6 4H-9Z"/><path stroke="#426768" d="M3-31V0"/><path fill="#fffdf2" d="M1-30v28h-16Q-5-14 1-30M5-24L15-3H5Z"/><path fill="#fffcdd" opacity=".5" d="M-10 7H9L0 9ZM-5 11H5L3 12Z"/></g>
+<g fill="var(--shore)"><use href="#bird" transform="translate(494 60) rotate(-12)"/><use href="#bird" transform="translate(471 47) scale(.72)"/><use href="#bird" transform="translate(514 45) scale(.6)"/><use href="#bird" transform="translate(681 80) scale(.65)"/></g>
+<path fill="var(--front)" d="M840 165L792 186 742 195 705 215 646 229 597 246H840Z"/>
+<g id="pines" fill="var(--front)"></g>
+<path fill="url(#fog)" d="M0 0H840V246H0Z"/>
+</svg>
+<div class="heroContent"><div class="heroLabel">今日累计开销 <span class="tag"><b></b>实时估算</span></div>
+<div id="live" aria-label="按时间累计的今日开销"></div>
+<div id="totals"></div></div>
+</section>
+<div id="view"></div>
+<footer><span id="status"></span><button id="backup">数据与备份</button></footer>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle"><form id="form"><div class="dialogHead"><h2 id="dialogTitle"></h2><button type="button" id="close" aria-label="关闭">×</button></div><div id="fields"></div><div id="error" role="alert"></div><div id="actions"></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
