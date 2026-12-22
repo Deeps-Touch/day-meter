@@ -7,14 +7,43 @@ const Model=(()=>{
  function days(y,m){return new Date(Date.UTC(y,m,0)).getUTCDate()}
  function plusYear(s,n=1){let [y,m,d]=s.split('-').map(Number);return date(Date.UTC(y+n,m-1,Math.min(d,days(y+n,m)))-SHIFT)}
  function next(a,t=Date.now()){
-  const [h,m]=a.time.split(':').map(Number),today=at(date(t)),weekday=new Date(today+SHIFT).getUTCDay();
-  const stamp=today+((a.day-weekday+7)%7)*DAY+(h*60+m)*60000;
+  const [h,m,sec=0]=a.time.split(':').map(Number),today=at(date(t)),weekday=new Date(today+SHIFT).getUTCDay();
+  const stamp=today+((a.day-weekday+7)%7)*DAY+(h*60+m)*60000+sec*1000;
   return stamp>t?stamp:stamp+7*DAY
  }
  function roll(a,t=Date.now()){if(a.reset<=t){a.left=100;a.reset=next(a,t);return true}return false}
+ // Anchored to the first observed Monday. Never replay an old balance after rollover.
+ const weeklyPresets=[
+  {name:'账号 A',day:1,time:'15:09:24',left:80},
+  {name:'账号 B',day:1,time:'15:03:24',left:66}
+ ];
+ function weeklyAccounts(t=Date.now()){
+  return weeklyPresets.map(p=>{
+   const a={...p,reset:next(p,at('2026-12-28'))};
+   roll(a,t);
+   return a
+  })
+ }
+ function upgrade(s,t=Date.now()){
+  const old=[['主账号',1,'10:00',72],['副账号',4,'18:00',45]];
+  const fresh=weeklyAccounts(t);
+  s.accounts.forEach((a,i)=>{
+   const [name,day,time,left]=old[i];
+   if(a.day===day&&a.time===time){
+    const prev=a.left;
+    if(a.name===name)a.name=fresh[i].name;
+    a.day=fresh[i].day;a.time=fresh[i].time;a.reset=fresh[i].reset;
+    if(prev===left||t>=next(fresh[i],at('2026-12-28')))a.left=fresh[i].left
+   }else if(a.time.length===5){
+    a.time+=':00'
+   }
+   roll(a,t)
+  });
+  return s
+ }
  const defaults=()=>({
   version:1,theme:'lake',demo:true,
-  accounts:[{name:'主账号',left:72,day:1,time:'10:00'},{name:'副账号',left:45,day:4,time:'18:00'}].map(a=>({...a,reset:next(a)})),
+  accounts:weeklyAccounts(),
   food:[900,1300],rent:600,water:[80,80,110,120,160,200,260,260,200,150,100,80],api:[.3,.7],
   subs:[{id:'bili',name:'哔哩哔哩大会员',fee:0,term:12,end:''},{id:'qq',name:'QQ 超级会员',fee:120,term:12,end:''},{id:'ak',name:'AK 加速器',fee:90,term:24,end:''}],
   car:{name:'购车计划',start:'2027-03-01',costs:[150000,5000,5000,6500,500,3000],fuel:0,renew:0,enabled:false},extras:[]
@@ -65,12 +94,12 @@ const Model=(()=>{
    validDate=v=>typeof v==='string'&&/^20\d\d-\d\d-\d\d$/.test(v)&&Number.isFinite(at(v))&&date(at(v))===v;
   const c=s.car;
   if(s.version!==1||!['lake','sunset','night'].includes(s.theme)||typeof s.demo!=='boolean'||!pair(s.food)||!pair(s.api)||!num(s.rent)||!arr(s.water,12)||
-   !Array.isArray(s.accounts)||s.accounts.length!==2||!s.accounts.every(a=>str(a.name)&&Number.isInteger(a.left)&&a.left>=0&&a.left<=100&&Number.isInteger(a.day)&&a.day>=0&&a.day<=6&&typeof a.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)&&num(a.reset/100000)&&a.reset>0)||
+   !Array.isArray(s.accounts)||s.accounts.length!==2||!s.accounts.every(a=>str(a.name)&&Number.isInteger(a.left)&&a.left>=0&&a.left<=100&&Number.isInteger(a.day)&&a.day>=0&&a.day<=6&&typeof a.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(a.time)&&num(a.reset/100000)&&a.reset>0)||
    !Array.isArray(s.subs)||s.subs.length!==3||!s.subs.every((v,i)=>v.id===['bili','qq','ak'][i]&&str(v.name)&&num(v.fee)&&Number.isInteger(v.term)&&v.term>0&&v.term<=120&&(v.end===''||validDate(v.end)))||
    !str(c.name)||!validDate(c.start)||!arr(c.costs,6)||!num(c.fuel)||!num(c.renew)||typeof c.enabled!=='boolean'||
    !Array.isArray(s.extras)||s.extras.length>200||!s.extras.every(x=>str(x.name)&&num(x.fee)&&['day','month','year'].includes(x.unit)&&/^x\d{1,16}$/.test(x.id))||new Set(s.extras.map(x=>x.id)).size!==s.extras.length)throw Error('数据格式有误，请检查金额、日期和上下限');
   return s
  }
- return {key,DAY,SHIFT,deep,date,at,days,next,roll,defaults,names,sum,membership,report,validate}
+ return {key,DAY,SHIFT,deep,date,at,days,next,roll,weeklyAccounts,upgrade,defaults,names,sum,membership,report,validate}
 })();
 if(typeof module!=='undefined')module.exports=Model;

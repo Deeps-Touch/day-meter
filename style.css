@@ -14,3 +14,6 @@ dialog{color:var(--text);background:var(--card);border:1px solid var(--line);pad
 
 #demo{color:var(--accent);background:var(--soft);padding:3px 9px}#rate{margin-top:0}#rate .lines{padding:6px 0}.rowName>span:last-child{min-width:0;overflow-wrap:anywhere}.costRow strong{overflow-wrap:anywhere}
 @media(max-width:600px){.heading>div{grid-template-columns:auto auto;align-items:center;column-gap:8px}.heading #date{grid-row:2;grid-column:1/-1}#demo{font-size:10px;padding:2px 5px}.heading{gap:3px}}
+
+.nextReset{font-size:12px;color:var(--sub);margin:5px 0 0 19px}.time [id^=count]{font-variant-numeric:tabular-nums;color:var(--accent)}
+@media(max-width:369px){.time{font-size:10.5px}.nextReset{font-size:11px}}

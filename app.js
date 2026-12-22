@@ -34,7 +34,7 @@ scene();
 let s=M.defaults(),period=1,day='',report,page,saveForm,toastTimer,stored=false;
 function toast(msg){clearTimeout(toastTimer);$('#toast').textContent=msg;$('#toast').hidden=false;toastTimer=setTimeout(()=>$('#toast').hidden=true,3200)}
 function persist(){try{localStorage.setItem(M.key,JSON.stringify(s));stored=true;return true}catch{stored=false;toast('浏览器禁止保存，请及时导出备份');return false}}
-try{let raw=localStorage.getItem(M.key);if(raw){s=M.validate(JSON.parse(raw));stored=true}}catch{toast('本机数据无法读取，暂用示例')}
+try{let raw=localStorage.getItem(M.key);if(raw){s=M.upgrade(M.validate(JSON.parse(raw)));stored=true;if(JSON.stringify(s)!==raw)persist()}}catch{toast('本机数据无法读取，暂用示例')}
 function theme(){
  document.documentElement.dataset.theme=s.theme;
  $('#themes').innerHTML=Object.entries(themeNames).map(([k,name],i)=>`<button data-theme-id="${k}" class="${s.theme===k?'active':''}"><span style="background:linear-gradient(135deg,${gradients[i]})" class="swatch"></span>${name}${s.theme===k?icon('check'):''}</button>`).join('')
@@ -43,7 +43,10 @@ function localStatus(){
  $('#demo').hidden=!s.demo;
  $('#status').textContent=(s.demo?'示例数据 · ':'')+(stored?'已保存到此浏览器':'仅在此浏览器计算')+' · 北京时间 · 金额均为估算'
 }
-function countdown(ms){const n=Math.max(0,Math.ceil(ms/60000));return (n>=1440?Math.floor(n/1440)+'天':'')+(n>=60?Math.floor(n%1440/60)+'小时':'')+(n%60||n<60?n%60+'分':'')}
+function countdown(ms){
+ const n=Math.max(0,Math.ceil(ms/1000)),pad=x=>String(x).padStart(2,'0');
+ return (n>=86400?Math.floor(n/86400)+'天 ':'')+[Math.floor(n/3600)%24,Math.floor(n/60)%60,n%60].map(pad).join(':')
+}
 function tick(){
  const now=Date.now();let changed=false;
  for(let a of s.accounts)if(M.roll(a,now))changed=true;
@@ -53,7 +56,7 @@ function tick(){
  const current=report.totals[0]*(now-report.tod)/M.DAY;
  const [whole,part]=current.toFixed(4).split('.');
  $('#live').innerHTML='<span>¥</span><div>'+Number(whole).toLocaleString('zh-CN')+'.'+part.slice(0,2)+'<em>'+part.slice(2)+'</em></div>';
- s.accounts.forEach((a,i)=>$('#count'+i).textContent=countdown(a.reset-now)+'后刷新')
+ s.accounts.forEach((a,i)=>$('#count'+i).textContent=countdown(a.reset-now)+' 后重置')
 }
 function costPanel(all){
  const total=report.totals[period],rs=[...report.rows].sort((a,b)=>b.values[period]-a.values[period]);
@@ -62,10 +65,10 @@ function costPanel(all){
  ${(all?rs:rs.slice(0,6)).map(r=>`<button class="costRow" data-edit="${r.id}"><span class="rowName">${tile(r.icon)}<span><b>${esc(r.name)}</b><small>${r.range?r.desc+(all?' · '+labels[period]+money(r.range[0][period])+' – '+money(r.range[1][period]):''):r.desc}</small></span></span><strong>${money(r.values[period])}</strong><span class="pct">${total?(r.values[period]*100/total).toFixed(1):'0.0'}%</span>${icon('right')}</button>`).join('')}
  ${all?`<div class="lines"><b>${labels[period]}合计</b><b>${money(total)}</b></div>`:`<div class="panelFoot"><a class="text" href="#cost">查看全部 ${rs.length} 项 ${icon('right')}</a></div>`}</section>`
 }
-function quotas(){return `<section class="panel"><div class="panelHead"><h2>ChatGPT 额度</h2><span class="chip">剩余 · 每周刷新</span></div>
+function quotas(){return `<section class="panel"><div class="panelHead"><h2>ChatGPT 额度</h2><span class="chip">剩余额度 · GMT+8</span></div>
  ${s.accounts.map((a,i)=>`<div class="quota" style="--track:var(--bar${i?'2':''})"><div class="between"><div class="accountTitle">${knot}<b>${esc(a.name)}</b><button class="edit" title="编辑刷新时间" aria-label="编辑${esc(a.name)}刷新时间" data-edit="account${i}">${icon('edit')}</button></div><strong id="left${i}">${a.left}%</strong></div>
  <input type="range" min="0" max="100" step="1" data-slider="${i}" aria-label="${esc(a.name)}剩余额度" value="${a.left}" style="--value:${a.left}%">
- <div class="between time"><span>${icon('clock')}每周${week[a.day]} ${a.time}</span><span id="count${i}"></span></div></div>`).join('')}</section>`}
+ <div class="between time"><span>${icon('clock')}每周${week[a.day]} ${a.time}</span><span id="count${i}"></span></div><div class="nextReset">下次重置 ${M.date(a.reset)}</div></div>`).join('')}</section>`}
 function subs(mobile=false){return `<section class="panel ${mobile?'mobileSubs':''}"><div class="panelHead"><h2>会员与订阅</h2><small>有效期</small></div>${s.subs.map(x=>{
  let m=M.membership(x),left=m?Date.now()<m.start?'尚未生效':m.remaining?'剩余 '+m.remaining+' 天':'已到期':'设置到期日';
  return `<div class="subscription"><button data-edit="${x.id}" class="subLine"><span class="between"><span class="rowName">${tile(x.id)}<span><b class="subName">${esc(x.name)}</b><small>${x.fee?money(x.fee,x.fee%1?2:0)+' / '+x.term+'个月':'填写年费'}</small></span></span><span class="text">${left}${icon('right')}</span></span>
@@ -115,8 +118,8 @@ function edit(id){
  const r=report.rows.find(r=>r.id===id);
  if(id.startsWith('account')){
   let i=Number(id.slice(-1)),a=s.accounts[i];
-  return openForm('设置每周刷新',field('name','账号别名',a.name,'text')+`<div class="pair">${select('day','刷新日',Array.from(week,x=>'每周'+x),a.day)}${field('time','时间（北京）',a.time,'time')}</div>`+field('left','当前剩余百分比',a.left,'number')+'<p class="note">到点自动恢复为 100%。拖动首页滑块即可校准，不会连接 ChatGPT 账号。</p>',(n,d)=>{
-    const a=n.accounts[i];Object.assign(a,{name:d.name.trim(),day:+d.day,time:d.time,left:+d.left});a.reset=M.next(a)
+  return openForm('设置每周刷新',field('name','账号别名',a.name,'text')+`<div class="pair">${select('day','刷新日',Array.from(week,x=>'每周'+x),a.day)}${field('time','北京时间（时分秒）',a.time,'time','step="1"')}</div>`+field('left','当前剩余百分比',a.left,'number')+'<p class="note">按北京时间每周重置到 100%。拖动首页滑块即可校准，不会连接 ChatGPT 账号。</p>',(n,d)=>{
+    const a=n.accounts[i];Object.assign(a,{name:d.name.trim(),day:+d.day,time:d.time.length===5?d.time+':00':d.time,left:+d.left});a.reset=M.next(a)
   })
  }
  if(['api','food'].includes(id))return openForm(r.name+' · '+(id==='api'?'每天':'每月'),`<div class="pair">${field('lo','最低金额（元）',s[id][0])}${field('hi','最高金额（元）',s[id][1])}</div><p class="note">取中间值作为预计开销。输入相同金额可改成固定开销。</p>`,(n,d)=>{n[id]=[+d.lo,+d.hi]});
@@ -140,10 +143,14 @@ function confirmImport(n){
  openForm('载入预算',`<p class="note">将用这份预算替换当前浏览器里的额度、开销和计划。需要保留原数据时，请先导出备份。</p><div class="mutedBox">${line('账号',n.accounts.length+' 个')}${line('月租',money(n.rent))}${line('购车计划',esc(n.car.name))}</div>`,target=>{Object.assign(target,n)},null,'确认载入')
 }
 function settings(){
- openForm('数据与备份',`<p class="note">所有修改仅保存在当前浏览器。清除网站数据或更换设备前请导出 JSON。备份包含个人信息，请妥善保存。</p><button type="button" class="secondary" id="export">导出 JSON 备份</button><label>从文件导入<input type="file" id="import" accept=".json,application/json"></label><p class="note">首次打开显示示例值。按实际情况调整后可关闭示例标记。时间均按北京时间计算。</p><button type="button" id="flag" class="secondary">${s.demo?'标记为我的数据':'标记为示例数据'}</button>`,null);
+ openForm('数据与备份',`<p class="note">所有修改仅保存在当前浏览器。清除网站数据或更换设备前请导出 JSON。备份包含个人信息，请妥善保存。</p><button type="button" class="secondary" id="export">导出 JSON 备份</button><label>从文件导入<input type="file" id="import" accept=".json,application/json"></label><p class="note">首次打开显示示例值。按实际情况调整后可关闭示例标记。时间均按北京时间计算。</p><button type="button" class="secondary" id="preset">同步账号 A、B 的每周重置时间</button><button type="button" id="flag" class="secondary">${s.demo?'标记为我的数据':'标记为示例数据'}</button>`,null);
+ $('#preset').onclick=()=>{
+  const accounts=M.weeklyAccounts();
+  openForm('同步每周重置时间','<p class="note">仅更新两组额度与刷新时间，其他开销和设置保持不变。</p>'+accounts.map(a=>line(a.name,'每周一 '+a.time+' · '+a.left+'%')).join(''),n=>{n.accounts=M.weeklyAccounts()},null,'确认同步')
+ };
  $('#flag').onclick=()=>{s.demo=!s.demo;apply(s)};
  $('#export').onclick=()=>{const a=document.createElement('a');a.download='day-meter-'+day+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
- $('#import').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;if(file.size>200000)throw Error();confirmImport(M.validate(JSON.parse(await file.text())))}catch{$('#error').textContent='无法读取，请选择日度导出的有效 JSON 备份。'}}
+ $('#import').onchange=async e=>{try{let file=e.target.files[0];if(!file)return;if(file.size>200000)throw Error();confirmImport(M.upgrade(M.validate(JSON.parse(await file.text()))))}catch{$('#error').textContent='无法读取，请选择日度导出的有效 JSON 备份。'}}
 }
 $('#demo').onclick=settings;
 $('#fields').addEventListener('input',()=>{
@@ -169,12 +176,12 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#themes').hidden=true;$('#theme').setAttribute('aria-expanded','false')}});
 window.addEventListener('hashchange',()=>{render();scrollTo(0,0)});
-window.addEventListener('storage',e=>{if(e.key===M.key&&e.newValue&&!dialog.open)try{s=M.validate(JSON.parse(e.newValue));render()}catch{}});
+window.addEventListener('storage',e=>{if(e.key===M.key&&e.newValue&&!dialog.open)try{s=M.upgrade(M.validate(JSON.parse(e.newValue)));render()}catch{}});
 window.addEventListener('pageshow',tick);
 let incoming=null;
 if(location.hash.startsWith('#setup=')){
  const raw=location.hash.slice(7);history.replaceState(null,'',location.pathname+'#home');
- try{incoming=M.validate(JSON.parse(decodeURIComponent(raw)))}catch{toast('预算文件格式不正确')}
+ try{incoming=M.upgrade(M.validate(JSON.parse(decodeURIComponent(raw))))}catch{toast('预算文件格式不正确')}
 }
 render();setInterval(tick,1000);
 if(incoming){if(stored)confirmImport(incoming);else apply(incoming)}
